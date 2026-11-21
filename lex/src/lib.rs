@@ -657,9 +657,7 @@ impl<'a, 's> Lexer<'a, 's> {
                     _ => Ok(Token::Ident(Ident(self.symbol_table.store(word), span))),
                 }
             }
-            next => {
-                Err(error!(self.span_single(start) => "invalid character `{next}`"))
-            }
+            next => Err(error!(self.span_single(start) => "invalid character `{next}`")),
         }
     }
 }
@@ -670,35 +668,145 @@ mod tests {
 
     use diagnostic::SourceMap;
 
-    use crate::*;
+    use super::*;
 
-    #[test]
-    fn test_str() {
-        let input = r#""hello there""#;
-
-        let mut source_map = SourceMap::new("".into());
-        let root = source_map.add_source(PathBuf::new(), input.to_string());
-        let mut symbol_table = SymbolTable::new();
-        let mut lexer = Lexer::new(root, input, &mut symbol_table);
-
-        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::String(str, _))) if str == "hello there");
+    macro_rules! setup {
+        ($input:expr => $lexer:pat) => {
+            let mut source_map = SourceMap::new("".into());
+            let root = source_map.add_source(PathBuf::new(), $input.to_string());
+            let mut symbol_table = SymbolTable::new();
+            let $lexer = Lexer::new(root, $input, &mut symbol_table);
+        };
     }
 
     #[test]
-    fn test_lexer() {
-        let input = "val abc: std.int = 10";
+    fn test_literal_str_empty() {
+        setup!(r#""""# => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::String(str, _))) if str.is_empty());
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
 
-        let mut source_map = SourceMap::new("".into());
-        let root = source_map.add_source(PathBuf::new(), input.to_string());
-        let mut symbol_table = SymbolTable::new();
-        let mut lexer = Lexer::new(root, input, &mut symbol_table);
+    #[test]
+    fn test_literal_str_standard() {
+        setup!(r#""hello there""# => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::String(str, _))) if str == "hello there");
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
 
-        let val = lexer.next_token();
-        let ident = lexer.next_token();
-        let colon = lexer.next_token();
-        assert_matches!(val, Ok(Token::Keyword(Keyword::Val(_))));
-        assert_matches!(ident, Ok(Token::Ident(Ident(symbol, _))) if symbol == symbol_table.get("abc").unwrap());
-        assert_matches!(colon, Ok(Token::Punct(Punct::Colon(_))));
+    #[test]
+    fn test_literal_str_escaped() {
+        setup!(r#""\\ backslash! \n newline!\rcarriage return, \t tab! \" woah another quote""# => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::String(str, _)))
+            if str == "\\ backslash! \n newline!\rcarriage return, \t tab! \" woah another quote");
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_literal_str_invalid_escape() {
+        setup!(r#""\o""# => mut lexer);
+        assert_matches!(lexer.next_token(), Err(_));
+    }
+
+    #[test]
+    fn test_literal_int() {
+        setup!("333" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::Integer(333, _))));
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_literal_float() {
+        setup!("24.3" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::Float(24.3, _))));
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_literal_true() {
+        setup!("true" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::True(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_literal_false() {
+        setup!("false" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::False(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_literal_none() {
+        setup!("none" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::None(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_literal_not_float_with_period() {
+        setup!("24.abc" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::Integer(24, _))));
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Period(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Ident(Ident(symbol, _))) if lexer.symbol_table.resolve(symbol) == "abc");
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_literal_float_with_period() {
+        setup!("3.2.abc" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::Float(3.2, _))));
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Period(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Ident(Ident(symbol, _))) if lexer.symbol_table.resolve(symbol) == "abc");
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_keywords() {
+        setup!("val fun struct throw" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Keyword(Keyword::Val(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Keyword(Keyword::Fun(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Keyword(Keyword::Struct(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Keyword(Keyword::Throw(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_idents() {
+        setup!("thing world with_underscore with123nums" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Ident(Ident(symbol, _))) if lexer.symbol_table.resolve(symbol) == "thing");
+        assert_matches!(lexer.next_token(), Ok(Token::Ident(Ident(symbol, _))) if lexer.symbol_table.resolve(symbol) == "world");
+        assert_matches!(lexer.next_token(), Ok(Token::Ident(Ident(symbol, _))) if lexer.symbol_table.resolve(symbol) == "with_underscore");
+        assert_matches!(lexer.next_token(), Ok(Token::Ident(Ident(symbol, _))) if lexer.symbol_table.resolve(symbol) == "with123nums");
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_puncts() {
+        setup!(".*+ - + = +=&&" => mut lexer);
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Period(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Asterisk(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Plus(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Hyphen(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Plus(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Equals(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::PlusEq(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::And(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
+    }
+
+    #[test]
+    fn test_multiple_tokens() {
+        setup!("val abc: int = 10" => mut lexer);
+
+        assert_matches!(lexer.next_token(), Ok(Token::Keyword(Keyword::Val(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Ident(Ident(symbol, _)))
+            if lexer.symbol_table.resolve(symbol) == "abc");
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Colon(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Ident(Ident(symbol, _)))
+            if lexer.symbol_table.resolve(symbol) == "int");
+        assert_matches!(lexer.next_token(), Ok(Token::Punct(Punct::Equals(_))));
+        assert_matches!(lexer.next_token(), Ok(Token::Literal(Literal::Integer(10, _))));
+        assert_matches!(lexer.next_token(), Ok(Token::Eof(_)));
     }
 }
 

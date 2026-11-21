@@ -68,38 +68,47 @@ pub fn parse_punctuated_untrailed<T: ParseTokens, P: ParseTokens, E: TokenKind>(
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::{assert_matches, path::PathBuf};
 
     use diagnostic::{SourceMap, symbol::SymbolTable};
-    use lex::{Eof, Literal};
+    use lex::{Asterisk, Comma, Hyphen, Literal, Punct, Semi};
 
-    use crate::{stream::parse_punctuated_untrailed, *};
+    use super::*;
 
-    #[test]
-    fn test_punctuated() {
-        let input = "1,23,4";
-
-        let mut source_map = SourceMap::new("".into());
-        let root = source_map.add_source(PathBuf::new(), input.to_string());
-        let mut symbol_table = SymbolTable::new();
-        let mut stream = TokenStream::from_input(root, input, &mut symbol_table);
-
-        let parsed = parse_punctuated_untrailed::<Literal, Comma, Eof>(&mut stream);
-        assert!(parsed.is_ok());
-        assert_eq!(parsed.unwrap().len(), 3);
+    macro_rules! setup {
+        ($input:expr => $stream:pat) => {
+            let mut source_map = SourceMap::new("".into());
+            let root = source_map.add_source(PathBuf::new(), $input.to_string());
+            let mut symbol_table = SymbolTable::new();
+            let $stream = TokenStream::from_input(root, $input, &mut symbol_table);
+        };
     }
 
     #[test]
-    fn test_stream() {
-        let input = "val a: std.int = 10;";
+    fn test_punctuated() {
+        setup!("1,23,4,;10" => mut stream);
+        let parsed = parse_punctuated::<Literal, Comma, Semi>(&mut stream);
+        assert!(parsed.is_ok());
+        assert_eq!(parsed.unwrap().len(), 3);
+        assert_matches!(stream.next_token(), Ok(Token::Punct(Punct::Semi(_))));
+    }
 
-        let mut source_map = SourceMap::new("".into());
-        let root = source_map.add_source(PathBuf::new(), input.to_string());
-        let mut symbol_table = SymbolTable::new();
-        let mut stream = TokenStream::from_input(root, input, &mut symbol_table);
+    #[test]
+    fn test_punctuated_untrailed() {
+        setup!("1,23,4;10" => mut stream);
+        let parsed = parse_punctuated_untrailed::<Literal, Comma, Semi>(&mut stream);
+        assert!(parsed.is_ok());
+        assert_eq!(parsed.unwrap().len(), 3);
+        assert_matches!(stream.next_token(), Ok(Token::Punct(Punct::Semi(_))));
+    }
 
-        let val = stream.parse();
-        assert!(matches!(val, Ok(ValDeclaration { .. })));
+    #[test]
+    fn test_repetition() {
+        setup!("****-**" => mut stream);
+        let parsed = parse_repetition::<Asterisk, Hyphen>(&mut stream);
+        assert!(parsed.is_ok());
+        assert_eq!(parsed.unwrap().len(), 4);
+        assert_matches!(stream.next_token(), Ok(Token::Punct(Punct::Hyphen(_))));
     }
 }
 

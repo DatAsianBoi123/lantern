@@ -28,7 +28,7 @@ impl<T> Arena<T> {
                     Ok(ret) => ret,
                     Err(_) => panic!("chunk cap of 0 is a logic error"),
                 }
-            },
+            }
         }
     }
 }
@@ -52,6 +52,27 @@ impl<T> Chunk<T> {
         } else {
             Err(element)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_no_realloc() {
+        const CAP: usize = 5;
+
+        let arena = Arena::new(CAP);
+        let initial = arena.allocate(0);
+        for i in 0..CAP {
+            arena.allocate(i);
+        }
+        // try to fill the memory address `initial` points at if the arena reallocated
+        let _ = Box::new(10usize);
+        let _ = Box::new(10usize);
+        let _ = Box::new(10usize);
+        assert!(*initial == 0);
     }
 }
 

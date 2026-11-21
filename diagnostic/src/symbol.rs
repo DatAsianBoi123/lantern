@@ -44,3 +44,17 @@ impl SymbolTable {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_interning() {
+        let mut symbols = SymbolTable::new();
+        let hi = symbols.store("hi");
+        assert!(hi == symbols.store("hi"));
+        assert_eq!(symbols.get("hi"), Some(hi));
+        assert_eq!(symbols.resolve(hi), "hi");
+    }
+}
+
