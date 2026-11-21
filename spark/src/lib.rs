@@ -17,11 +17,11 @@ pub mod diagnostics;
 
 pub static ENTRYPOINT_NAME: &str = "main";
 
-pub fn lower<'a, 't>(
+pub fn lower<'t>(
     file: LanternFile,
     arena: &'t Arena<LanternType<'t>>,
-    symbol_table: &'a mut SymbolTable,
-    source_map: &'a mut SourceMap,
+    symbol_table: &mut SymbolTable,
+    source_map: &mut SourceMap,
 ) -> (Option<Spark<'t>>, DiagnosticSink) {
     let mut lighter = Lighter::new(symbol_table, source_map, arena);
     let entrypoint = lighter.lower_package(file);
@@ -1133,9 +1133,9 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
     }
 
     fn lower_fun_bodies(&mut self, funs: Vec<PendingBody<'t>>, scope: &Scope<'_, 't>) {
-        for PendingBody { fun, def: ItemFun { sig: FunSig { name, args, .. }, block, .. } } in funs {
+        for PendingBody { fun, def: ItemFun { sig, block, .. } } in funs {
             let mut fun_scope = scope.child_function(block.closed_brace.span(), fun.ret);
-            fun.args.iter().zip(args).for_each(|((arg_name, ty), fun_arg)| {
+            fun.args.iter().zip(sig.args).for_each(|((arg_name, ty), fun_arg)| {
                 if fun_scope.insert_variable(*arg_name, *ty).is_none() {
                     self.emit(DuplicateFunArg(fun_arg.ident));
                 }
@@ -1145,7 +1145,7 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
             module.set_extension("");
             self.globals.funs[fun.index] = SparkFunction::Lantern {
                 module,
-                name: name.display(self.symbol_table),
+                name: sig.name.display(self.symbol_table),
                 stmts,
                 locals: behavior.locals_used,
             };
