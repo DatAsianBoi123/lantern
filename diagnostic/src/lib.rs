@@ -185,13 +185,14 @@ impl SourceMap {
     }
 
     pub fn is_parent(&self, parent: FileId, child: FileId) -> bool {
+        // assume paths share a root
+        let parent = &self.get_source(parent).0;
+        let child = &self.get_source(child).0;
+
         if parent == child {
             return true;
         }
 
-        // assume paths share a root
-        let parent = &self.get_source(parent).0;
-        let child = &self.get_source(child).0;
         let mut parent_module = parent.clone();
         parent_module.set_extension("");
 
@@ -282,5 +283,28 @@ impl Span {
 pub struct Location {
     pub line: u32,
     pub col: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_is_parent() {
+        let mut source_map = SourceMap::new("/".into());
+        let foo_a = source_map.add_source("/foo/a.la".into(), "".into());
+        let foo_a2 = source_map.add_source("/foo/a.la".into(), "".into());
+
+        let foo_b = source_map.add_source("/foo/b.la".into(), "".into());
+        let foo_a_b = source_map.add_source("/foo/a/b.la".into(), "".into());
+
+        let bar_a = source_map.add_source("/bar/a.la".into(), "".into());
+
+        assert!(source_map.is_parent(foo_a, foo_a2));
+        assert!(source_map.is_parent(foo_a, foo_a_b));
+        assert!(!source_map.is_parent(foo_a, foo_b));
+        assert!(!source_map.is_parent(foo_a_b, foo_a));
+        assert!(!source_map.is_parent(foo_a, bar_a));
+    }
 }
 
