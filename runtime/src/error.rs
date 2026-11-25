@@ -9,8 +9,8 @@ pub struct RuntimeError {
 impl Display for RuntimeError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "Error: {}", self.message)?;
-        self.stacktrace.iter().take(30).try_for_each(|trace| write!(f, "\n  {trace}"))?;
-        if self.stacktrace.len() > 30 {
+        self.stacktrace.iter().take(15).try_for_each(|trace| write!(f, "\n  {trace}"))?;
+        if self.stacktrace.len() > 15 {
             write!(f, "\n  ...and {} more", self.stacktrace.len() - 30)?;
         }
         Ok(())
