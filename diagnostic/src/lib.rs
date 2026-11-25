@@ -184,6 +184,20 @@ impl SourceMap {
         &self.root
     }
 
+    pub fn is_parent(&self, parent: FileId, child: FileId) -> bool {
+        if parent == child {
+            return true;
+        }
+
+        // assume paths share a root
+        let parent = &self.get_source(parent).0;
+        let child = &self.get_source(child).0;
+        let mut parent_module = parent.clone();
+        parent_module.set_extension("");
+
+        child.starts_with(parent_module)
+    }
+
     pub fn load(&mut self, path: impl AsRef<Path>) -> Result<FileId, LoadError> {
         let path = self.root.join(path.as_ref());
         match self.find_id(&path) {

@@ -1,5 +1,5 @@
 using main{};
-using foo{Foo, Foo.display};
+using foo{Foo*};
 
 pub struct Bar {
   pub foo: Foo,
