@@ -548,6 +548,9 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                     LanternType::Array(_) if self.symbol_table.resolve(ident.0) == "len" => {
                         return Expr::new(ExprKind::Len(Box::new(base)), self.tcx.native(&INT_NATIVE), ident.span())
                     }
+                    _ if base.ty.is_native(&STR_NATIVE) && self.symbol_table.resolve(ident.0) == "len" => {
+                        return Expr::new(ExprKind::Len(Box::new(base)), self.tcx.native(&INT_NATIVE), ident.span())
+                    }
                     _ => {}
                 }
 
@@ -744,6 +747,7 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                 let inner = match *base.ty {
                     LanternType::Array(inner) => inner,
                     LanternType::Error => self.tcx.error(),
+                    _ if base.ty.is_native(&STR_NATIVE) => self.tcx.native(&BYTE_NATIVE),
                     _ => {
                         self.emit(CannotIndex { ty: base.ty, span: expr_span });
                         self.tcx.error()
