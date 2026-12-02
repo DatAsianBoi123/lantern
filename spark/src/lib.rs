@@ -4,7 +4,7 @@ use arena::Arena;
 use diagnostic::{DiagnosticError, DiagnosticSink, FileId, SourceMap, Span, error, symbol::{SymbolDisplay, SymbolTable}};
 use parse::{FunArg, FunName, FunSig, ImportItem, Item, ItemFun, ItemNativeFun, ItemNativeType, ItemStruct, LanternFile, MatchPattern, MatchStmt, PassStmt, ReturnStmt, Stmt as PStmt, StructField, UsingItems, ValDeclaration, WhileStmt, expr::{BinaryOperator, Expr as PExpr, ExprArray, ExprBinary, ExprField, ExprFunCall, ExprIndex, ExprMethodCall, ExprParen, ExprStruct, ExprUnary}, lex::{self, TokenKind}};
 
-use crate::{def::{LanternFunction, LanternStruct, LanternStructField}, diagnostics::*, expr::{Expr, ExprKind, Literal, LogicalOperation}, module::{FunctionExports, Module, ModuleDependency, ModuleImport, ModuleRegistry, PendingBody, TypeExports}, native::{BOOL_NATIVE, FLOAT_NATIVE, FromDefError, INT_NATIVE, NativeFun, STR_NATIVE}, scope::{Globals, PassBehavior, Scope, ScopeBehavior, ScopeKind}, stmt::{IfBranch, IfStmt, Stmt}, ty::{LanternType, TypeContext, TypeId}};
+use crate::{def::{LanternFunction, LanternStruct, LanternStructField}, diagnostics::*, expr::{Expr, ExprKind, Literal, LogicalOperation}, module::{FunctionExports, Module, ModuleDependency, ModuleImport, ModuleRegistry, PendingBody, TypeExports}, native::{BOOL_NATIVE, BYTE_NATIVE, FLOAT_NATIVE, FromDefError, INT_NATIVE, NativeFun, STR_NATIVE}, scope::{Globals, PassBehavior, Scope, ScopeBehavior, ScopeKind}, stmt::{IfBranch, IfStmt, Stmt}, ty::{LanternType, TypeContext, TypeId}};
 
 pub mod ty;
 pub mod scope;
@@ -370,9 +370,9 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                 PStmt::WhileStmt(WhileStmt { condition, block, .. }) => {
                     let cond_span = condition.span();
                     let cond = self.lower_expr(condition, &mut scope);
-                    if !cond.ty.is_applicable(self.tcx.primitive(&BOOL_NATIVE)) {
+                    if !cond.ty.is_applicable(self.tcx.native(&BOOL_NATIVE)) {
                         self.emit(TypeMismatch {
-                            expected: self.tcx.primitive(&BOOL_NATIVE),
+                            expected: self.tcx.native(&BOOL_NATIVE),
                             got: cond.ty,
                             span: cond_span,
                         });
@@ -459,9 +459,9 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                 PStmt::Throw(_, expr, _) => {
                     let expr_span = expr.span();
                     let expr = self.lower_expr(expr, &mut scope);
-                    if !expr.ty.is_applicable(self.tcx.primitive(&STR_NATIVE)) {
+                    if !expr.ty.is_applicable(self.tcx.native(&STR_NATIVE)) {
                         self.emit(TypeMismatch {
-                            expected: self.tcx.primitive(&STR_NATIVE),
+                            expected: self.tcx.native(&STR_NATIVE),
                             got: expr.ty,
                             span: expr_span,
                         });
@@ -497,20 +497,20 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                 Expr::none(&self.tcx, span)
             }
             PExpr::Literal(lex::Literal::Integer(int, span)) => {
-                Expr::new(ExprKind::Literal(Literal::Int(int)), self.tcx.primitive(&INT_NATIVE), span)
+                Expr::new(ExprKind::Literal(Literal::Int(int)), self.tcx.native(&INT_NATIVE), span)
             }
             PExpr::Literal(lex::Literal::Float(float, span)) => {
-                Expr::new(ExprKind::Literal(Literal::Float(float)), self.tcx.primitive(&FLOAT_NATIVE), span)
+                Expr::new(ExprKind::Literal(Literal::Float(float)), self.tcx.native(&FLOAT_NATIVE), span)
             }
             PExpr::Literal(lex::Literal::True(span)) => {
-                Expr::new(ExprKind::Literal(Literal::True), self.tcx.primitive(&BOOL_NATIVE), span)
+                Expr::new(ExprKind::Literal(Literal::True), self.tcx.native(&BOOL_NATIVE), span)
             }
             PExpr::Literal(lex::Literal::False(span)) => {
-                Expr::new(ExprKind::Literal(Literal::False), self.tcx.primitive(&BOOL_NATIVE), span)
+                Expr::new(ExprKind::Literal(Literal::False), self.tcx.native(&BOOL_NATIVE), span)
             }
             PExpr::Literal(lex::Literal::String(str, span)) => {
                 let global = self.globals.vars.insert_str(&str);
-                Expr::new(ExprKind::Global(global), self.tcx.primitive(&STR_NATIVE), span)
+                Expr::new(ExprKind::Global(global), self.tcx.native(&STR_NATIVE), span)
             }
             PExpr::Identifier(ident) => {
                 if let Some(var) = scope.variable(ident.0) {
@@ -546,7 +546,7 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                         }
                     }
                     LanternType::Array(_) if self.symbol_table.resolve(ident.0) == "len" => {
-                        return Expr::new(ExprKind::Len(Box::new(base)), self.tcx.primitive(&INT_NATIVE), ident.span())
+                        return Expr::new(ExprKind::Len(Box::new(base)), self.tcx.native(&INT_NATIVE), ident.span())
                     }
                     _ => {}
                 }
@@ -752,9 +752,9 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
 
                 let index_span = index.span();
                 let index = self.lower_expr(*index, scope);
-                if !index.ty.is_applicable(self.tcx.primitive(&INT_NATIVE)) {
+                if !index.ty.is_applicable(self.tcx.native(&INT_NATIVE)) {
                     self.emit(TypeMismatch {
-                        expected: self.tcx.primitive(&INT_NATIVE),
+                        expected: self.tcx.native(&INT_NATIVE),
                         got: index.ty,
                         span: index_span,
                     });
@@ -771,7 +771,7 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                 // special cases
                 match op {
                     BinaryOperator::And(_) | BinaryOperator::Or(_) => {
-                        if !lhs.ty.is_primitive_type(&BOOL_NATIVE) || !rhs.ty.is_primitive_type(&BOOL_NATIVE) {
+                        if !lhs.ty.is_native(&BOOL_NATIVE) || !rhs.ty.is_native(&BOOL_NATIVE) {
                             self.emit(NoBinOp {
                                 lhs: lhs.ty,
                                 op,
@@ -786,7 +786,7 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                         };
                         return Expr::new(
                             ExprKind::Logical(Box::new(lhs), logical, Box::new(rhs)),
-                            self.tcx.primitive(&BOOL_NATIVE),
+                            self.tcx.native(&BOOL_NATIVE),
                             rhs_span
                         );
                     }
@@ -845,7 +845,7 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                     (LanternType::Native(lhs_primitive), LanternType::Native(_))
                         if op.is_comparison() && let Some(op) = lhs_primitive.ops.get_bin_op(op) =>
                     {
-                        Expr::new(ExprKind::Binary(Box::new(lhs), op, Box::new(rhs)), self.tcx.primitive(&BOOL_NATIVE), rhs_span)
+                        Expr::new(ExprKind::Binary(Box::new(lhs), op, Box::new(rhs)), self.tcx.native(&BOOL_NATIVE), rhs_span)
                     }
                     (LanternType::Native(lhs_primitive), LanternType::Native(_))
                         if let Some(op) = lhs_primitive.ops.get_bin_op(op) =>
@@ -925,7 +925,7 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
                 }
                 Item::NativeType(ItemNativeType { vis, ident, .. }) => {
                     if let Some(primitive) = native::get_native(self.symbol_table.resolve(ident.0)) {
-                        let ty = self.tcx.primitive(primitive);
+                        let ty = self.tcx.native(primitive);
                         if scope.insert_item(ident.0, ty).is_none() {
                             self.emit(PrimitiveAlreadyDeclared(*ident));
                             return false;
@@ -1165,9 +1165,9 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
     ) -> (IfStmt<'t>, ScopeBehavior<'t>) {
         let condition_span = condition.span();
         let cond = self.lower_expr(condition, scope);
-        if !cond.ty.is_applicable(self.tcx.primitive(&BOOL_NATIVE)) {
+        if !cond.ty.is_applicable(self.tcx.native(&BOOL_NATIVE)) {
             self.emit(TypeMismatch {
-                expected: self.tcx.primitive(&BOOL_NATIVE),
+                expected: self.tcx.native(&BOOL_NATIVE),
                 got: cond.ty,
                 span: condition_span,
             });

@@ -141,7 +141,7 @@ impl<'t> LanternType<'t> {
         matches!(self, Self::Optional(inner) if !inner.is_ref())
     }
 
-    pub fn is_primitive_type(&self, primitive: &'static LanternNative) -> bool {
+    pub fn is_native(&self, primitive: &'static LanternNative) -> bool {
         *self == Self::Error || *self == Self::Native(primitive)
     }
 
@@ -202,8 +202,8 @@ impl<'t> TypeContext<'t> {
         self.intern(LanternType::None)
     }
 
-    pub fn primitive(&self, primitive: &'static LanternNative) -> TypeId<'t> {
-        self.intern(LanternType::Native(primitive))
+    pub fn native(&self, native: &'static LanternNative) -> TypeId<'t> {
+        self.intern(LanternType::Native(native))
     }
 
     pub fn builtin(&self, builtin: BuiltinType) -> TypeId<'t> {
