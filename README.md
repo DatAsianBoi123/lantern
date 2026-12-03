@@ -37,9 +37,12 @@ Options:
   -V, --version        Print version
 ```
 
-A basic syntax file for `neovim` can be found at `syntax/la.vim`.
+A tree-sitter parser can be found [here](https://github.com/DatAsianBoi123/tree-sitter-lantern).
 
-A treesitter server and LSP server are coming soon(tm).
+A basic syntax file for `neovim` can be found at `syntax/la.vim`, although no guarantees are made for its accuracy.
+Prefer using the tree-sitter parser and highlights query.
+
+An LSP server is coming soon(tm).
 
 For examples on basic syntax, please check out the files in the `scripts` directory.
 
@@ -55,4 +58,3 @@ The `lantern` stack is made up of 16-byte slots, where each piece of data takes 
 The first 8 bytes are the data itself, while the next byte indicates whether the data is a primitive or a reference for GC purposes. The last 7 bytes are padding to keep alignment.
 
 The GC is a simple implementation of [Cheney's algorithm](https://en.wikipedia.org/wiki/Cheney%27s_algorithm), with plans of a generational GC in the future.
-
