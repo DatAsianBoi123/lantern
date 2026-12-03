@@ -2,7 +2,7 @@ use std::{collections::{HashMap, HashSet}, mem, path::PathBuf};
 
 use arena::Arena;
 use diagnostic::{DiagnosticError, DiagnosticSink, FileId, SourceMap, Span, error, symbol::{SymbolDisplay, SymbolTable}};
-use parse::{FunArg, FunName, FunSig, ImportItem, Item, ItemFun, ItemNativeFun, ItemNativeType, ItemStruct, LanternFile, MatchPattern, MatchStmt, PassStmt, ReturnStmt, Stmt as PStmt, StructField, UsingItems, ValDeclaration, WhileStmt, expr::{BinaryOperator, Expr as PExpr, ExprArray, ExprBinary, ExprField, ExprFunCall, ExprIndex, ExprMethodCall, ExprParen, ExprStruct, ExprUnary}, lex::{self, TokenKind}};
+use parse::{FunArg, FunName, FunSig, ImportItem, Item, ItemFun, ItemNativeFun, ItemNativeType, ItemStruct, LanternFile, MatchPattern, MatchStmt, PassStmt, ReturnStmt, Stmt as PStmt, StructField, UsingItems, ValDeclaration, WhileStmt, expr::{BinaryOperator, Expr as PExpr, ExprArray, ExprBinary, ExprField, ExprFunCall, ExprIndex, ExprLambda, ExprMethodCall, ExprParen, ExprStruct, ExprUnary}, lex::{self, TokenKind}};
 
 use crate::{def::{LanternFunction, LanternStruct, LanternStructField}, diagnostics::*, expr::{Expr, ExprKind, Literal, LogicalOperation}, module::{FunctionExports, Module, ModuleDependency, ModuleImport, ModuleRegistry, PendingBody, TypeExports}, native::{BOOL_NATIVE, BYTE_NATIVE, FLOAT_NATIVE, FromDefError, INT_NATIVE, NativeFun, STR_NATIVE}, scope::{Globals, PassBehavior, Scope, ScopeBehavior, ScopeKind}, stmt::{IfBranch, IfStmt, Stmt}, ty::{LanternType, TypeContext, TypeId}};
 
@@ -766,7 +766,36 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
 
                 Expr::new(ExprKind::Index(Box::new(base), Box::new(index)), inner, closed_bracket.span())
             }
-            PExpr::Lambda(_) => todo!(),
+            PExpr::Lambda(ExprLambda { params_begin, params, ret, block, .. }) => {
+                let ret = ret
+                    .map(|(_, ret)| self.sink.emit_or(LanternType::resolve(&ret, scope, &self.tcx), self.tcx.error()))
+                    .unwrap_or(self.tcx.none());
+
+                let mut param_types = Vec::with_capacity(params.len());
+                let mut fun_scope = scope.child_function(block.closed_brace.span(), ret);
+                for param in params {
+                    let ty = self.sink.emit_or(LanternType::resolve(&param.ty, scope, &self.tcx), self.tcx.error());
+                    param_types.push(ty);
+                    if fun_scope.insert_variable(param.ident.0, ty).is_none() {
+                        self.emit(DuplicateFunArg(param.ident));
+                    }
+                }
+                let fun_type = self.tcx.intern(LanternType::Function { args: param_types, ret });
+
+                let (stmts, behavior) = self.lower_stmts(block.stmts, fun_scope);
+                let mut module = self.source_map.get_source(scope.source).0.clone();
+                module.set_extension("");
+                let fun = SparkFunction::Lantern {
+                    module,
+                    name: format!("<anonymous>:{}", params_begin.span().start().line),
+                    stmts,
+                    locals: behavior.locals_used,
+                };
+                let fun_index = self.globals.funs.len();
+                self.globals.funs.push(fun);
+
+                Expr::new(ExprKind::Static(fun_index), fun_type, block.closed_brace.span())
+            }
             PExpr::Binary(ExprBinary { lhs, op, rhs }) => {
                 let lhs_span = lhs.span();
                 let rhs_span = rhs.span();

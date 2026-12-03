@@ -8,19 +8,19 @@ fun print_array(array: [int]) {
   }
 }
 
-fun fold(array: [int], init: int, acc: fun(int, int) -> int) -> int {
+fun [int].fold(self: [int], init: int, acc: fun(int, int) -> int) -> int {
   val i = 0;
-  while (i < array.len) {
-    init = acc(init, array[i]);
+  while (i < self.len) {
+    init = acc(init, self[i]);
     i = i + 1;
   }
   return init;
 }
 
-fun map(array: [int], mapper: fun(int) -> int) {
+fun [int].map(self: [int], mapper: fun(int) -> int) {
   val i = 0;
-  while (i < array.len) {
-    array[i] = mapper(array[i]);
+  while (i < self.len) {
+    self[i] = mapper(self[i]);
     i = i + 1;
   }
 }
@@ -47,14 +47,17 @@ fun main() {
   println("");
 
   println("Sum is: ");
-  println(fold(array, 0, sum).to_str());
+  println(array.fold(0, |l: int, r: int| -> int { return l + r; }).to_str());
   println("");
 
   println("Largest is: ");
-  println(fold(array, 0, largest).to_str());
+  println(array.fold(0, |l: int, r: int| -> int {
+    if (l > r) { return l; }
+    else { return r; }
+  }).to_str());
   println("");
 
-  map(array, double);
+  array.map(|value: int| -> int { return value * 2; });
   println("Doubled is: ");
   print_array(array);
 }
