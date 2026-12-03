@@ -356,22 +356,6 @@ impl BinaryOperator {
         }
     }
 
-    pub fn binding_power(&self) -> (u8, u8) {
-        match self {
-            Self::Mult(_) | Self::Div(_) | Self::Mod(_) => (11, 12),
-            Self::Add(_) | Self::Sub(_) => (9, 10),
-            Self::Lt(_) | Self::Le(_) | Self::Gt(_) | Self::Ge(_) | Self::Eq(_) | Self::Neq(_) => (7, 8),
-            Self::And(_) => (5, 6),
-            Self::Or(_) => (3, 4),
-            Self::Assign(_)
-            | Self::AddAssign(_)
-            | Self::SubAssign(_)
-            | Self::MultAssign(_)
-            | Self::DivAssign(_)
-            | Self::ModAssign(_) => (2, 1),
-        }
-    }
-
     pub fn is_comparison(&self) -> bool {
         matches!(self, Self::Lt(_) | Self::Le(_) | Self::Gt(_) | Self::Ge(_) | Self::Eq(_) | Self::Neq(_))
     }
