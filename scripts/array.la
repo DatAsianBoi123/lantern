@@ -51,10 +51,7 @@ fun main() {
   println("");
 
   println("Largest is: ");
-  println(array.fold(0, |l: int, r: int| -> int {
-    if (l > r) { return l; }
-    else { return r; }
-  }).to_str());
+  println(array.fold(0, int.max).to_str());
   println("");
 
   array.map(|value: int| -> int { return value * 2; });

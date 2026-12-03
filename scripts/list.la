@@ -69,7 +69,7 @@ fun LinkedList.for_each(self: LinkedList, fn: fun(LinkedList, int, int)) {
     }
   }
 }
-fun LinkedList.display(self: LinkedList) -> str {
+fun LinkedList.to_str(self: LinkedList) -> str {
   val display = "[";
 
   val i = 0;
@@ -100,6 +100,6 @@ fun main() {
     mylist.push(i);
     i += 1;
   }
-  println(mylist.display());
+  println(mylist.to_str());
 }
 
