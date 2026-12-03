@@ -766,6 +766,7 @@ impl<'a, 's, 't> Lighter<'a, 's, 't> {
 
                 Expr::new(ExprKind::Index(Box::new(base), Box::new(index)), inner, closed_bracket.span())
             }
+            PExpr::Lambda(_) => todo!(),
             PExpr::Binary(ExprBinary { lhs, op, rhs }) => {
                 let lhs_span = lhs.span();
                 let rhs_span = rhs.span();

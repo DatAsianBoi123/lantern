@@ -1,7 +1,7 @@
 use std::fmt::{Display, Formatter};
 
 use diagnostic::{Span, error};
-use lex::{And, Asterisk, AsteriskEq, Bang, ClosedBrace, ClosedBracket, ClosedParen, Colon, Comma, Equals, EqualsEquals, Greater, GreaterEq, Hyphen, HyphenEq, Less, LessEq, Literal, NotEquals, OpenBrace, OpenBracket, OpenParen, Or, Percent, PercentEq, Period, Plus, PlusEq, Punct, Slash, SlashEq, Token, TokenKind};
+use lex::{And, ArrowRight, Asterisk, AsteriskEq, Bang, ClosedBrace, ClosedBracket, ClosedParen, Colon, Comma, Equals, EqualsEquals, Greater, GreaterEq, Hyphen, HyphenEq, Less, LessEq, Literal, NotEquals, OpenBrace, OpenBracket, OpenParen, Or, Percent, PercentEq, Period, Pipe, Plus, PlusEq, Punct, Slash, SlashEq, Token, TokenKind};
 use macros::Parse;
 
 use crate::{Ident, ParseTokens, Result, Stmt, Type, stream::{TokenStream, parse_punctuated, parse_repetition}};
@@ -14,6 +14,7 @@ enum PrimaryExpr {
     Paren(ExprParen),
     Block(ExprBlock),
     Array(ExprArray),
+    Lambda(ExprLambda),
 }
 
 impl ParseTokens for PrimaryExpr {
@@ -40,6 +41,7 @@ impl ParseTokens for PrimaryExpr {
             Token::Punct(Punct::OpenParen(_)) => Ok(Self::Paren(stream.parse()?)),
             Token::Punct(Punct::OpenBrace(_)) => Ok(Self::Block(stream.parse()?)),
             Token::Punct(Punct::OpenBracket(_)) => Ok(Self::Array(stream.parse()?)),
+            Token::Punct(Punct::Pipe(_)) => Ok(Self::Lambda(stream.parse()?)),
             token => Err(error!(token.span() => "expected `expr`")),
         }
     }
@@ -57,6 +59,7 @@ pub enum Expr {
     Block(ExprBlock),
     Array(ExprArray),
     Index(ExprIndex),
+    Lambda(ExprLambda),
     Binary(ExprBinary),
     Unary(ExprUnary),
 }
@@ -70,6 +73,7 @@ impl From<PrimaryExpr> for Expr {
             PrimaryExpr::Paren(expr) => Self::Paren(expr),
             PrimaryExpr::Block(block) => Self::Block(block),
             PrimaryExpr::Array(array) => Self::Array(array),
+            PrimaryExpr::Lambda(lambda) => Self::Lambda(lambda),
         }
     }
 }
@@ -87,6 +91,7 @@ impl Expr {
             Expr::Block(ExprBlock { open_brace, closed_brace, .. }) => open_brace.span().containing(closed_brace.span()),
             Expr::Array(ExprArray { open_bracket, closed_bracket, .. }) => open_bracket.span().containing(closed_bracket.span()),
             Expr::Index(ExprIndex { expr, closed_bracket, .. }) => expr.span().containing(closed_bracket.span()),
+            Expr::Lambda(ExprLambda { params_begin, block, .. }) => params_begin.span().containing(block.span()),
             Expr::Binary(ExprBinary { lhs, rhs, .. }) => lhs.span().containing(rhs.span()),
             Expr::Unary(ExprUnary { op, expr }) => op.span().containing(expr.span()),
         }
@@ -273,6 +278,24 @@ pub struct ExprIndex {
     pub open_bracket: OpenBracket,
     pub index: Box<Expr>,
     pub closed_bracket: ClosedBracket,
+}
+
+#[derive(Parse, Debug, Clone, PartialEq)]
+pub struct ExprLambda {
+    pub params_begin: Pipe,
+    #[parse(with(parse_punctuated::<_, Comma, Pipe>))]
+    pub params: Vec<LambdaParameter>,
+    pub params_end: Pipe,
+    #[parse(with_try(ArrowRight, Type))]
+    pub ret: Option<(ArrowRight, Type)>,
+    pub block: ExprBlock,
+}
+
+#[derive(Parse, Debug, Clone, PartialEq, Eq)]
+pub struct LambdaParameter {
+    pub ident: Ident,
+    pub colon: Colon,
+    pub ty: Type,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -378,6 +378,8 @@ define_puncts! {
         And = "&&",
         Or = "||",
 
+        Pipe = '|',
+
         ArrowRight = "->",
         FatArrowRight = "=>",
 
@@ -585,6 +587,7 @@ impl<'a, 's> Lexer<'a, 's> {
                 self.next_char();
                 Ok(punct)
             }
+            '|' => Ok(punct!(start => Pipe)),
 
             '(' => Ok(punct!(start => OpenParen)),
             ')' => Ok(punct!(start => ClosedParen)),
