@@ -250,10 +250,9 @@ impl ParseTokens for ExprArray {
         let closed_bracket = stream.parse()?;
 
         let ty = match stream.peek()? {
-            Token::Punct(Punct::OpenBracket(_)) => {
+            Token::Punct(Punct::Colon(_)) => {
                 let _ = stream.next_token();
                 let ty = stream.parse()?;
-                stream.parse::<ClosedBracket>()?;
                 Some(ty)
             },
             _ => None,
